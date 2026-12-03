@@ -5,7 +5,7 @@ Alle bemerkenswerten Änderungen an diesem Projekt werden in dieser Datei dokume
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt befolgt [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] - Unreleased
+## [2.1.0] - 2026-12-03
 
 The plugin is now published as **`homebridge-fritzbox-smarthome`**; 2.1.0 is its first release (2.0.0 was not published). It continues `homebridge-fritz-new` 1.0.76 and keeps its platform name, configuration and accessory IDs; see *Upgrading* in the README.
 
