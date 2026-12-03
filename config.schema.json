@@ -1,0 +1,117 @@
+{
+  "pluginAlias": "FRITZ!Box",
+  "pluginType": "platform",
+  "singular": false,
+  "headerDisplay": "Use a FRITZ!Box user with the **Smart Home** permission. For the guest WLAN switch the user also needs **FRITZ!Box Settings**, and *Allow access for applications* must be enabled in the network settings.",
+  "footerDisplay": "Per-device options (hide a device, hide its temperature sensor, invert a contact, in-use threshold) are set in the `devices` section in JSON mode, keyed by AIN or device name. See the README.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "FRITZ!Box",
+        "required": true
+      },
+      "url": {
+        "title": "FRITZ!Box address",
+        "type": "string",
+        "default": "http://fritz.box",
+        "pattern": "^https?://",
+        "description": "e.g. http://fritz.box or http://192.168.178.1"
+      },
+      "username": {
+        "title": "Username",
+        "type": "string"
+      },
+      "password": {
+        "title": "Password",
+        "type": "string",
+        "required": true,
+        "x-schema-form": { "type": "password" }
+      },
+      "timeout": {
+        "title": "Request timeout (ms)",
+        "type": "integer",
+        "minimum": 1000,
+        "placeholder": 15000
+      },
+      "interval": {
+        "title": "Guest WLAN polling interval (s)",
+        "type": "integer",
+        "minimum": 5,
+        "placeholder": 60
+      },
+      "polling": {
+        "title": "Polling",
+        "type": "object",
+        "properties": {
+          "sensorData": {
+            "title": "Device list (ms)",
+            "description": "All values (temperatures, targets, power, battery, reachability) come from this one request.",
+            "type": "integer",
+            "minimum": 1000,
+            "placeholder": 10000
+          },
+          "switchStates": {
+            "title": "Outlet on/off state (ms)",
+            "type": "integer",
+            "minimum": 1000,
+            "placeholder": 3000
+          },
+          "discovery": {
+            "title": "Add/remove devices (ms)",
+            "type": "integer",
+            "minimum": 1000,
+            "placeholder": 300000
+          }
+        }
+      },
+      "devices": {
+        "title": "Devices",
+        "type": "object",
+        "properties": {
+          "wifi": {
+            "title": "Guest WLAN",
+            "type": "object",
+            "properties": {
+              "display": { "title": "Show guest WLAN switch", "type": "boolean", "default": true },
+              "name": { "title": "Name", "type": "string", "placeholder": "Guest WLAN" },
+              "tr64Port": { "title": "TR-064 port", "type": "integer", "placeholder": 49443 },
+              "tr64Ssl": { "title": "TR-064 over HTTPS", "type": "boolean", "default": true },
+              "tr64Fallback": { "title": "Use the web interface instead of TR-064", "type": "boolean", "default": false }
+            }
+          }
+        },
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "display": { "type": "boolean" },
+            "TemperatureSensor": { "type": "boolean" },
+            "ContactSensor": { "type": "boolean" },
+            "invert": { "type": "boolean" },
+            "inUseThreshold": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    }
+  },
+  "layout": [
+    "name",
+    "url",
+    "username",
+    "password",
+    {
+      "type": "fieldset",
+      "title": "Polling",
+      "expandable": true,
+      "items": ["polling.sensorData", "polling.switchStates", "polling.discovery", "interval", "timeout"]
+    },
+    {
+      "type": "fieldset",
+      "title": "Guest WLAN",
+      "expandable": true,
+      "items": ["devices.wifi.display", "devices.wifi.name", "devices.wifi.tr64Port", "devices.wifi.tr64Ssl", "devices.wifi.tr64Fallback"]
+    }
+  ]
+}

@@ -1,58 +1,52 @@
 {
-  "name": "homebridge-fritz-new",
-  "version": "1.0.76",
-  "author": "glowf1sh",
+  "name": "homebridge-fritzbox-smarthome",
+  "displayName": "FRITZ!Box Smart Home",
+  "version": "2.0.0",
+  "author": "Torben Teepe",
   "contributors": [
-    "Andreas Goetz <cpuidle@gmx.de> (Original Author)"
+    "Andreas Götz (original author of homebridge-fritz)",
+    "glowf1sh (homebridge-fritz-new)"
   ],
-  "homepage": "https://github.com/glowf1sh/homebridge-fritz-new#readme",
-  "description": "STABLE RELEASE 1.0.76 - Production-ready Homebridge plugin for FRITZ!DECT 301 thermostats and FRITZ!DECT 200 smart outlets with full power monitoring (visible in Eve app). All issues fixed. The definitive HomeKit integration for FRITZ!Box.",
+  "homepage": "https://github.com/tteepe/homebridge-fritzbox-smarthome#readme",
+  "description": "Homebridge plugin for FRITZ!Box smart home: FRITZ!DECT thermostats, smart plugs with power metering, temperature/humidity sensors, contacts, buttons and the guest WLAN.",
   "keywords": [
     "homebridge-plugin",
     "homebridge",
-    "FRITZ!Box",
-    "fritzbox",
-    "fritz",
     "homekit",
-    "Siri",
-    "smart home",
-    "home automation",
+    "fritzbox",
+    "fritz!box",
+    "fritz!dect",
     "avm",
-    "fritz dect",
-    "fritz powerline",
-    "wifi guest",
     "thermostat",
-    "outlet",
-    "temperature sensor",
-    "window sensor",
-    "homebridge-fritz replacement",
-    "security patched",
-    "actively maintained"
+    "smart plug",
+    "energy monitoring",
+    "guest wlan"
   ],
   "files": [
     "index.js",
     "lib/",
+    "config.schema.json",
     "README.md",
     "LICENSE",
-    "INSTALLATION.md",
-    "package.json"
+    "CHANGELOG.md"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/glowf1sh/homebridge-fritz-new.git"
+    "url": "git+https://github.com/tteepe/homebridge-fritzbox-smarthome.git"
   },
   "bugs": {
-    "url": "https://github.com/glowf1sh/homebridge-fritz-new/issues"
+    "url": "https://github.com/tteepe/homebridge-fritzbox-smarthome/issues"
   },
   "main": "index.js",
   "scripts": {
-    "test": "mocha test/**/*.test.js && node_modules/jshint/bin/jshint index.js",
-    "test:api": "mocha test/fritz-api.test.js",
-    "lint": "node_modules/jshint/bin/jshint index.js lib/**/*.js"
+    "test": "npm run lint && npm run test:unit && npm run test:e2e",
+    "test:unit": "mocha 'test/unit/**/*.test.js'",
+    "test:e2e": "mocha --timeout 90000 --slow 5000 'test/e2e/**/*.e2e.test.js'",
+    "lint": "jshint index.js lib"
   },
   "engines": {
-    "node": "^22.12.0 || ^24.0.0",
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^1.6.0 || ^2.0.0"
   },
   "dependencies": {
@@ -64,6 +58,7 @@
   },
   "devDependencies": {
     "chai": "^5.2.1",
+    "homebridge": "^2.5.1",
     "jshint": "^2.10.2",
     "mocha": "^11.7.1",
     "nock": "^14.0.7",

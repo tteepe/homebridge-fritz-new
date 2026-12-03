@@ -2,41 +2,20 @@
   "platforms": [
     {
       "platform": "FRITZ!Box",
-      "name": "My FRITZ!Box",
-      
-      "_comment_auth": "=== AUTHENTICATION - Enter your FRITZ!Box credentials ===",
-      "username": "",
-      "password": "",
+      "name": "FRITZ!Box",
+      "username": "homebridge",
+      "password": "your-password",
       "url": "http://fritz.box",
-      
-      "_comment_general": "=== GENERAL SETTINGS ===",
-      "interval": 60,
-      "concurrent": false,
-      "debug": false,
-      "timeout": 15000,
-      
-      "_comment_polling": "=== POLLING INTERVALS (optional) - All values in milliseconds ===",
       "polling": {
-        "discovery": 300000,
-        "switchStates": 3000,
         "sensorData": 10000,
-        "batteryStatus": 900000
+        "switchStates": 3000,
+        "discovery": 300000
       },
-      
-      "_comment_devices": "=== DEVICE-SPECIFIC SETTINGS (optional) ===",
-      "_comment_devices2": "Use exact device names as shown in your FRITZ!Box interface",
       "devices": {
-        "Example Device Name": {
-          "display": true
-        },
-        "Example Thermostat": {
-          "minValue": 15,
-          "maxValue": 25,
-          "minStep": 0.5
-        },
-        "Example Outlet": {
-          "detectOutletInUse": true
-        }
+        "099950000101": { "display": false },
+        "Siebträger": { "TemperatureSensor": false, "inUseThreshold": 5 },
+        "Fenster Küche": { "invert": true },
+        "wifi": { "display": true, "name": "Guest WLAN" }
       }
     }
   ]
