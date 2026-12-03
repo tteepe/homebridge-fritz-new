@@ -28,7 +28,9 @@
         "title": "Password",
         "type": "string",
         "required": true,
-        "x-schema-form": { "type": "password" }
+        "x-schema-form": {
+          "type": "password"
+        }
       },
       "timeout": {
         "title": "Request timeout (ms)",
@@ -75,22 +77,79 @@
             "title": "Guest WLAN",
             "type": "object",
             "properties": {
-              "display": { "title": "Show guest WLAN switch", "type": "boolean", "default": true },
-              "name": { "title": "Name", "type": "string", "placeholder": "Guest WLAN" },
-              "tr64Port": { "title": "TR-064 port", "type": "integer", "placeholder": 49443 },
-              "tr64Ssl": { "title": "TR-064 over HTTPS", "type": "boolean", "default": true },
-              "tr64Fallback": { "title": "Use the web interface instead of TR-064", "type": "boolean", "default": false }
+              "display": {
+                "title": "Show guest WLAN switch",
+                "type": "boolean",
+                "default": true
+              },
+              "name": {
+                "title": "Name",
+                "type": "string",
+                "placeholder": "Guest WLAN"
+              },
+              "tr64Port": {
+                "title": "TR-064 port",
+                "type": "integer",
+                "placeholder": 49443
+              },
+              "tr64Ssl": {
+                "title": "TR-064 over HTTPS",
+                "type": "boolean",
+                "default": true
+              },
+              "tr64Fallback": {
+                "title": "Use the web interface instead of TR-064",
+                "type": "boolean",
+                "default": false
+              }
             }
           }
         },
         "additionalProperties": {
           "type": "object",
           "properties": {
-            "display": { "type": "boolean" },
-            "TemperatureSensor": { "type": "boolean" },
-            "ContactSensor": { "type": "boolean" },
-            "invert": { "type": "boolean" },
-            "inUseThreshold": { "type": "number", "minimum": 0 }
+            "display": {
+              "type": "boolean"
+            },
+            "TemperatureSensor": {
+              "type": "boolean"
+            },
+            "ContactSensor": {
+              "type": "boolean"
+            },
+            "invert": {
+              "type": "boolean"
+            },
+            "inUseThreshold": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "buttons": {
+        "title": "Buttons",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Buttons via FRITZ!Box templates",
+            "type": "boolean",
+            "default": false,
+            "description": "Turns FRITZ!Box templates of the kind \"URL aufrufen\" into HomeKit buttons, for example to use the widgets of a FRITZ!Smart Control 440 in Home app automations. Requires FRITZ!OS 8."
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer",
+            "default": 8582,
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Port the plugin listens on for requests from the FRITZ!Box."
+          },
+          "token": {
+            "title": "Token",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{16,}$",
+            "description": "Secret the FRITZ!Box sends with each request. Leave empty to have one generated; the Homebridge log shows it together with the URL to use."
           }
         }
       }
@@ -105,13 +164,39 @@
       "type": "fieldset",
       "title": "Polling",
       "expandable": true,
-      "items": ["polling.sensorData", "polling.switchStates", "polling.discovery", "interval", "timeout"]
+      "items": [
+        "polling.sensorData",
+        "polling.switchStates",
+        "polling.discovery",
+        "interval",
+        "timeout"
+      ]
     },
     {
       "type": "fieldset",
       "title": "Guest WLAN",
       "expandable": true,
-      "items": ["devices.wifi.display", "devices.wifi.name", "devices.wifi.tr64Port", "devices.wifi.tr64Ssl", "devices.wifi.tr64Fallback"]
+      "items": [
+        "devices.wifi.display",
+        "devices.wifi.name",
+        "devices.wifi.tr64Port",
+        "devices.wifi.tr64Ssl",
+        "devices.wifi.tr64Fallback"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Buttons (FRITZ!Smart Control 440 widgets)",
+      "expandable": true,
+      "items": [
+        {
+          "type": "help",
+          "helpvalue": "<p>A widget on a FRITZ!Smart Control 440 can apply a FRITZ!Box template. With a template of the kind <em>URL aufrufen</em> that calls this plugin, each press becomes a HomeKit button press you can use in Home app automations.</p><ol><li>Switch on buttons below, save, and restart Homebridge.</li><li>The Homebridge log shows the URL and the header to use, for example <code>http://192.168.178.10:8582/press/&lt;name&gt;</code> and <code>Authorization: Bearer …</code></li><li>In the FRITZ!Box, create a template under <em>Smart Home → Automatisierung → Vorlagen</em> with the function <em>URL aufrufen</em>. Enter the URL, replacing &lt;name&gt; with a name of your choice, and the header under <em>Weitere Einstellungen</em>.</li><li>Put a widget for the template on the FRITZ!Smart Control 440.</li></ol><p>The button appears in HomeKit with the name of the template at the next discovery. The 440 has no double or long press. To put a second or third widget on the same HomeKit button, give it its own template with the same URL plus <code>?type=double</code> or <code>?type=long</code>; tapping that widget fires the button's double- or long-press action in the Home app.</p>"
+        },
+        "buttons.enabled",
+        "buttons.port",
+        "buttons.token"
+      ]
     }
   ]
 }

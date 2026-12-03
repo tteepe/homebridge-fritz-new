@@ -290,6 +290,60 @@ class Homebridge {
         }
     }
 
+    /**
+     * Subscribe to a characteristic's events the way a HomeKit controller does
+     * (PUT /characteristics with ev: true on a kept-open connection). Needed for
+     * event-only characteristics such as ProgrammableSwitchEvent.
+     * Returns { events: [value, ...], waitForEvents(count, timeout), close() }.
+     */
+    async subscribe(accessoryName, serviceType, charType, serviceIndex = 0) {
+        const { aid, iid } = await this.characteristic(accessoryName, serviceType, charType, serviceIndex);
+        const socket = net.connect(this.port, '127.0.0.1');
+        const events = [];
+        let buffer = Buffer.alloc(0);
+        let acknowledge;
+        const acknowledged = new Promise((resolve, reject) => {
+            acknowledge = resolve;
+            socket.once('error', reject);
+        });
+
+        socket.on('data', chunk => {
+            buffer = Buffer.concat([buffer, chunk]);
+            for (;;) {
+                const end = buffer.indexOf('\r\n\r\n');
+                if (end < 0) return;
+                const head = buffer.slice(0, end).toString();
+                const length = Number((/content-length:\s*(\d+)/i.exec(head) || [])[1] || 0);
+                if (buffer.length < end + 4 + length) return;
+                const body = buffer.slice(end + 4, end + 4 + length).toString();
+                buffer = buffer.slice(end + 4 + length);
+                if (head.startsWith('EVENT/1.0')) {
+                    const parsed = JSON.parse(body);
+                    parsed.characteristics
+                        .filter(c => c.aid === aid && c.iid === iid)
+                        .forEach(c => events.push(c.value));
+                } else {
+                    acknowledge(Number(head.split(' ')[1]));
+                }
+            }
+        });
+
+        const payload = JSON.stringify({ characteristics: [{ aid, iid, ev: true }] });
+        socket.write(`PUT /characteristics HTTP/1.1\r\nHost: 127.0.0.1:${this.port}\r\nAuthorization: ${PIN}\r\n` +
+            `Content-Type: application/hap+json\r\nContent-Length: ${Buffer.byteLength(payload)}\r\n\r\n${payload}`);
+        const status = await acknowledged;
+        if (status !== 204 && status !== 207) {
+            socket.destroy();
+            throw new Error(`Subscribing to ${accessoryName}/${charType} failed with HTTP ${status}`);
+        }
+        return {
+            events,
+            waitForEvents: (count, timeout = 5000) => waitFor(() => events.length >= count,
+                { timeout, interval: 50, message: `${count} event(s) from ${accessoryName}/${charType} (got ${events.length})` }),
+            close: () => socket.destroy()
+        };
+    }
+
     async waitForStatus(accessoryName, serviceType, charType, status, timeout = 10000) {
         let last;
         try {
@@ -304,4 +358,4 @@ class Homebridge {
     }
 }
 
-module.exports = { Homebridge, HAP_STATUS, TYPES, typeUuid, waitFor, sleep, PIN };
+module.exports = { Homebridge, HAP_STATUS, TYPES, typeUuid, waitFor, sleep, freePort, PIN };

@@ -139,6 +139,31 @@ describe('FritzApi', function () {
         });
     });
 
+    describe('REST API', function () {
+        it('reads "URL aufrufen" templates with their request and skips other templates', async function () {
+            stub.addOtherTemplate('Heizplan');
+            stub.addUrlTemplate({ name: 'Licht', url: 'http://pi:8582/press/licht', header: 'Authorization: Bearer x' });
+            const templates = await api.getHttpTemplates();
+            assert.equal(templates.length, 1);
+            assert.deepEqual({ ...templates[0], uid: undefined }, {
+                uid: undefined, name: 'Licht', url: 'http://pi:8582/press/licht', method: 'GET',
+                header: 'Authorization: Bearer x', body: ''
+            });
+        });
+
+        it('logs in again when the REST API rejects the session (HTTP 400, code 3001)', async function () {
+            await api.getHttpTemplates();
+            stub.expireSessions();
+            await api.getHttpTemplates();
+            assert.equal(stub.logins.pbkdf2, 2);
+        });
+
+        it('reports a box without the REST API as HTTP 404', async function () {
+            stub.restApi = false;
+            await assert.rejects(api.getHttpTemplates(), error => error.status === 404);
+        });
+    });
+
     describe('TR-064', function () {
         it('authenticates with Digest and toggles the guest WLAN', async function () {
             const client = new TR064({ host: '127.0.0.1', port: stub.tr64Port, ssl: false, user: stub.username, password: stub.password });

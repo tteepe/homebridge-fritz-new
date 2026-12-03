@@ -8,11 +8,16 @@
  *   - /webservices/homeautoswitch.lua   AHA HTTP interface (device list, switch, thermostat commands)
  *   - /data.lua (page=wGuest) guest WLAN via the web UI (the plugin's "tr64Fallback")
  *   - TR-064 on a second port: /tr64desc.xml and WLANConfiguration SOAP actions with Digest auth
+ *   - /api/v0/smarthome/... (FRITZ!OS 8 REST API): template list and template configuration
+ *   - applying a "URL aufrufen" template: the stub sends the template's HTTP request (applyTemplate)
  *
  * Behaviour copied from a real FRITZ!OS 8.51 box:
  *   - an invalid or expired SID gets HTTP 403
  *   - a command that does not apply to a device (e.g. gethkrtsoll on a sensor) gets HTTP 500
  *   - an unreachable device answers switch/power queries with "inval"
+ *   - the REST API answers an invalid session with HTTP 400 and error code 3001
+ *   - a "URL aufrufen" template is sent as a plain request with the template's
+ *     header lines and "Connection: close", from the box's own address
  *
  * Tests change `devices` directly and use the fault helpers to simulate a
  * misbehaving box. Every request is recorded in `requests`.
@@ -41,11 +46,14 @@ function renderElement(tag, value) {
 }
 
 class FritzBoxStub {
-    constructor({ username = 'homebridge', password = 'secret', devices = defaultDevices() } = {}) {
+    constructor({ username = 'homebridge', password = 'secret', devices = defaultDevices(), restApi = true } = {}) {
         this.username = username;
         this.password = password;
         this.devices = devices;
         this.guestWlan = { enabled: false, ssid: 'FRITZ!Box Gastzugang' };
+        this.restApi = restApi;
+        this.templates = [];
+        this.nextTemplate = 1;
         this.sessions = new Set();
         this.requests = [];
         this.faults = [];
@@ -118,6 +126,61 @@ class FritzBoxStub {
         ).length;
     }
 
+    // ---- templates -----------------------------------------------------------
+
+    /** Add a "URL aufrufen" template; returns its UID. */
+    addUrlTemplate({ name, url, header = '', method = 'GET', body = '' }) {
+        const uid = `tmp000000-${String(this.nextTemplate++).padStart(9, '0')}`;
+        this.templates.push({ uid, name, applyType: ['httpRequest'], request: { url, method, header, body } });
+        return uid;
+    }
+
+    /** A template of another kind (e.g. thermostat schedule), which buttons must ignore. */
+    addOtherTemplate(name, applyType = ['thermostatTimetable']) {
+        const uid = `tmp000000-${String(this.nextTemplate++).padStart(9, '0')}`;
+        this.templates.push({ uid, name, applyType });
+        return uid;
+    }
+
+    template(uid) {
+        const t = this.templates.find(x => x.uid === uid);
+        if (!t) throw new Error(`stub: no template ${uid}`);
+        return t;
+    }
+
+    removeTemplate(uid) {
+        this.templates = this.templates.filter(t => t.uid !== uid);
+    }
+
+    /**
+     * Apply a template as a widget press would: send its HTTP request.
+     * Resolves to { status, body } of the answer (or { error }).
+     */
+    applyTemplate(uid, { localAddress = '127.0.0.1' } = {}) {
+        const { request } = this.template(uid);
+        const url = new URL(request.url);
+        const headers = { Connection: 'close' };
+        for (const line of String(request.header || '').split(/\r?\n/)) {
+            const colon = line.indexOf(':');
+            if (colon > 0) headers[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
+        }
+        if (request.body) headers['Content-Length'] = Buffer.byteLength(request.body);
+        return new Promise(resolve => {
+            const req = http.request({
+                host: url.hostname.replace(/^\[|\]$/g, ''), port: url.port || 80, path: url.pathname + url.search,
+                method: request.method || 'GET', headers, localAddress, agent: false, timeout: 5000
+            }, res => {
+                let data = '';
+                res.on('data', c => { data += c; });
+                res.on('end', () => resolve({ status: res.statusCode, body: data.trim() }));
+            });
+            req.on('timeout', () => req.destroy(new Error('timeout')));
+            req.on('error', error => resolve({ error: error.message }));
+            if (request.body) req.write(request.body);
+            req.end();
+        });
+    }
+
     commands(cmd) {
         return this.requests.filter(r => r.cmd === cmd);
     }
@@ -137,7 +200,8 @@ class FritzBoxStub {
         }
 
         const entry = {
-            kind, method: req.method, path: url.pathname, cmd: params.switchcmd,
+            kind, method: req.method, path: url.pathname,
+            cmd: params.switchcmd || (url.pathname.startsWith('/api/v0/') ? `rest:${url.pathname.slice(8)}` : undefined),
             ain: params.ain !== undefined ? stripAin(params.ain) : undefined,
             param: params.param, sid: params.sid, time: Date.now()
         };
@@ -163,6 +227,7 @@ class FritzBoxStub {
             if (url.pathname === '/login_sid.lua') return this.handleLogin(res, params);
             if (url.pathname === AHA_PATH) return this.handleAha(res, params);
             if (url.pathname === '/data.lua') return this.handleDataLua(res, params);
+            if (url.pathname.startsWith('/api/v0/')) return this.handleRest(req, res, url);
             return this.send(res, 404, 'Not found');
         } catch (error) {
             return this.send(res, 500, String(error && error.stack || error));
@@ -172,6 +237,33 @@ class FritzBoxStub {
     send(res, status, body, type = 'text/plain; charset=utf-8') {
         res.writeHead(status, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body) });
         res.end(body);
+    }
+
+    // ---- REST API (FRITZ!OS 8) -------------------------------------------
+
+    handleRest(req, res, url) {
+        if (!this.restApi) return this.send(res, 404, '<html><body>404 Not Found</body></html>', 'text/html');
+        const json = (status, value) => this.send(res, status, JSON.stringify(value), 'application/json; charset=utf-8');
+        const denied = () => json(400, { errors: [{ message: `permission denied: ${url.pathname}`, code: 3001 }] });
+        const sid = /^AVM-SID\s+(\S+)$/.exec(req.headers.authorization || '');
+        if (!sid || !this.sessions.has(sid[1])) return denied();
+
+        const summary = t => ({
+            name: t.name, ain: t.uid, UID: t.uid, applyType: t.applyType,
+            template: { memberUnitUids: [], isAutoCreated: false, memberType: 'none' }
+        });
+        if (url.pathname === '/api/v0/smarthome/overview/templates') {
+            return json(200, this.templates.map(summary));
+        }
+        const config = /^\/api\/v0\/smarthome\/configuration\/templates\/(.+)$/.exec(url.pathname);
+        if (config) {
+            const t = this.templates.find(x => x.uid === decodeURIComponent(config[1]));
+            if (!t) return denied();
+            const result = { availableDestinations: {}, delayTime: 0, ...summary(t) };
+            if (t.request) result.template.interfaces = { httpRequestInterface: { ...t.request } };
+            return json(200, result);
+        }
+        return denied();
     }
 
     // ---- login_sid.lua ---------------------------------------------------
