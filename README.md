@@ -17,7 +17,7 @@ It talks to the FRITZ!Box directly over its local AHA HTTP and TR-064 interfaces
 | FRITZ!Smart Control 440, FRITZ!DECT 440 / 400 | Temperature and humidity sensor (where available), Battery, one programmable switch per button |
 | FRITZ!DECT 350, HAN-FUN door/window contacts | Contact sensor, Battery |
 | FRITZ!Box guest WLAN | Switch |
-| FRITZ!Box templates of the kind *URL aufrufen* (FRITZ!OS 8) | Programmable switch (single, double, long press), see [Buttons](#buttons-via-fritzbox-templates) |
+| FRITZ!Box templates of the kind *URL aufrufen* (FRITZ!OS 8) | Programmable switch, see [Buttons](#buttons-via-fritzbox-templates) |
 
 Lights (FRITZ!DECT 500) and blinds are recognised but not yet exposed; they are skipped with a log message.
 
@@ -140,13 +140,24 @@ Setting up a button:
 2. In the FRITZ!Box, create a template under *Smart Home → Automatisierung → Vorlagen* with the function *URL aufrufen*. Use the URL from the log with a name of your choice in place of `<name>`, method `GET`, and the header under *Weitere Einstellungen*. The template's name becomes the button's name in HomeKit.
 3. Put a widget for the template on the FRITZ!Smart Control 440.
 
-The plugin reads the template list at every discovery (`polling.discovery`), adds a button for each template that calls it, and removes buttons whose template is gone. A template for the same URL with `?type=double` or `?type=long` adds a double or long press to the same HomeKit button, so one button can trigger up to three automations from three widgets. The FRITZ!Box does not report how a widget was pressed; the press type comes only from the URL.
+The plugin reads the template list at every discovery (`polling.discovery`), adds a button for each template that calls it, and removes buttons whose template is gone.
 
 Requests are accepted only from the FRITZ!Box's address (as resolved from `url`) and only with the right token, sent as `Authorization: Bearer <token>`, `X-Fritz-Token: <token>`, or `?token=<token>` in the URL. Templates that call the plugin with a missing or wrong token, or two templates for the same URL and press type, are reported in the log.
 
 To remove a button, delete its template in the FRITZ!Box, or hide it in Homebridge with `"devices": { "Licht Wohnzimmer": { "display": false } }` (or `"press/licht-wohnzimmer"`, which survives renaming the template). Either way the button and its Home app automations are removed at the next discovery; presses of a hidden button are ignored.
 
 The FRITZ!Box calls the address you enter, so Homebridge needs a fixed IP address (a DHCP reservation in the FRITZ!Box is enough).
+
+#### Several widgets on one HomeKit button
+
+The FRITZ!Smart Control 440 has no double or long press: each widget does one thing when tapped. HomeKit buttons, however, have three slots for actions: *single press*, *double press* and *long press*. To use the extra slots, give a second or third widget its own template that calls the same URL with `?type=double` or `?type=long`:
+
+| Widget | Template | URL | Fires in HomeKit |
+| --- | --- | --- | --- |
+| Licht | Licht Wohnzimmer | `…/press/licht-wohnzimmer` | *Licht Wohnzimmer*, single press |
+| Aus | Licht Wohnzimmer aus | `…/press/licht-wohnzimmer?type=double` | *Licht Wohnzimmer*, double press |
+
+Both widgets are a normal tap on the 440; the `type` only decides which slot of the HomeKit button they trigger. This keeps related actions on one tile in the Home app. If you prefer one tile per widget, give each template its own name in the URL instead.
 
 ## How it works
 

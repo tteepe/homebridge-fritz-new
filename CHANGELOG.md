@@ -14,7 +14,7 @@ The plugin is now published as **`homebridge-fritzbox-smarthome`**; 2.1.0 is its
 - Requires Homebridge 2 and Node.js 24 or 26. Homebridge 1.x and Node.js 22 are no longer supported.
 
 ### Added
-- Buttons via FRITZ!Box templates of the kind *URL aufrufen* (FRITZ!OS 8). Each template that calls the plugin becomes a HomeKit programmable switch, so widgets on a FRITZ!Smart Control 440 can run Home app automations. Presses arrive without polling; buttons are discovered from the template list, accept requests only from the FRITZ!Box with a token, and support single, double and long presses through separate templates. Off by default (`buttons.enabled`). A button can be hidden like a device with `display: false`, keyed by template name or `press/<name>`.
+- Buttons via FRITZ!Box templates of the kind *URL aufrufen* (FRITZ!OS 8). Each template that calls the plugin becomes a HomeKit programmable switch, so widgets on a FRITZ!Smart Control 440 can run Home app automations. Presses arrive without polling; buttons are discovered from the template list, accept requests only from the FRITZ!Box with a token, and a second or third template for the same URL (`?type=double`, `?type=long`) fires the double- or long-press slot of the same HomeKit button. Off by default (`buttons.enabled`). A button can be hidden like a device with `display: false`, keyed by template name or `press/<name>`.
 
 ### Changed
 - One device-list request per polling interval now feeds every accessory, replacing separate `gettemperature`, `gethkrtsoll`, `getdeviceinfos`, `getswitchpower` and `getswitchenergy` requests per device. With four thermostats, two sensors and one outlet that drops from 47 to 27 requests per minute, and every value is at most `polling.sensorData` old.
