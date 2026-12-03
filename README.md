@@ -1,550 +1,155 @@
-# homebridge-fritz-new - Produktionsreifer Fork mit Sicherheitsupdates
+# homebridge-fritzbox-smarthome
 
-> **🎆 STABLE RELEASE 1.0.76 - Produktionsreif für FRITZ!DECT 301 und DECT 200**  
-> Vollständig stabil, ohne UnhandledPromiseRejections oder Session-Errors.
+[![npm](https://img.shields.io/npm/v/homebridge-fritzbox-smarthome.svg)](https://www.npmjs.com/package/homebridge-fritzbox-smarthome)
+[![CI](https://github.com/tteepe/homebridge-fritzbox-smarthome/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tteepe/homebridge-fritzbox-smarthome/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## ✅ Produktionsstatus Version 1.0.76
+A [Homebridge](https://homebridge.io) plugin that brings AVM FRITZ!Box smart home devices into Apple HomeKit: radiator thermostats, smart plugs, temperature/humidity sensors, window contacts, push buttons, and the guest WLAN.
 
-**Offiziell stabil und produktionsreif für:**
-- 🌡️ **FRITZ!DECT 301 Heizkörperregler** - Sofortige Temperaturänderungen, OFF-Mode, Batterieanzeige
-- 🔌 **FRITZ!DECT 200 Steckdosen** - Schaltbare Steckdosen mit vollständiger Leistungsmessung:
-  - ⚡ **Aktuelle Leistung** in Watt (wird alle 2 Minuten aktualisiert)
-  - 📈 **Gesamtverbrauch** in kWh seit Inbetriebnahme
-  - 🔋 **Netzspannung** in Volt
-  - 🌡️ **Temperatur** am Gerät
-  - ℹ️ **Hinweis**: Energiedaten sind nur in Apps wie Eve sichtbar, nicht in Apple Home (siehe FAQ)
-- 📡 **Gäste-WLAN** - Ein/Aus-Schaltung
-- 💡 **Alle FRITZ! Smart Home Geräte** mit HomeKit-Integration
+It talks to the FRITZ!Box directly over its local AHA HTTP and TR-064 interfaces. No cloud service is involved.
 
-**Gelöste Probleme in v1.0.76:**
-- ✅ Thermostate reagieren jetzt sofort (keine 2-3 Minuten Wartezeit mehr)
-- ✅ OFF-Mode wird korrekt in HomeKit angezeigt
-- ✅ Batteriestatus für alle Thermostate sichtbar
-- ✅ Konsistente Performance für alle Gerätetypen
+## Supported devices
 
-## ⚠️ WARUM DIESER FORK EXISTIERT
+| Device | HomeKit services |
+| --- | --- |
+| FRITZ!DECT 301 / 302, FRITZ!Smart Thermo 301 / 302, Comet DECT | Thermostat (current/target temperature, off/heat, fault), Battery |
+| FRITZ!DECT 200 / 210, FRITZ!Smart Energy 200 / 250, FRITZ!Powerline 546E | Outlet (on/off, in use), power, energy and voltage in the Eve app, Temperature sensor |
+| FRITZ!Smart Control 440, FRITZ!DECT 440 / 400 | Temperature and humidity sensor (where available), Battery, one programmable switch per button |
+| FRITZ!DECT 350, HAN-FUN door/window contacts | Contact sensor, Battery |
+| FRITZ!Box guest WLAN | Switch |
 
-> **Das originale NPM-Paket `homebridge-fritz` von @andig wird seit Jahren nicht mehr gepflegt!**  
-> Letzte Aktivität: 2019 • 22 bekannte Sicherheitslücken • Keine Reaktion auf Issues/PRs
-> 
-> **Dieses Repository `homebridge-fritz-new` ist ein aktiv gewarteter Fork mit:**
-> - ✅ Alle 24 Sicherheitslücken behoben (0 Vulnerabilities) - Stand v1.0.46
-> - ✅ Kompatibilität mit aktuellen Node.js/Homebridge Versionen
-> - ✅ Regelmäßige Updates und Support
-> - ✅ Aktive Community-Betreuung
-> - 🚀 **Deutlich höhere Performance**: Fritz!Box wird nicht mehr mit ständigen Anfragen überlastet
-> - ⚡ **Intelligentes Request-Management**: Priority Queue und Request-Limiting schützen die Fritz!Box
-> - 🔧 **Robuste Fehlerbehandlung**: Keine Abstürze mehr durch UnhandledPromiseRejections
+Lights (FRITZ!DECT 500) and blinds are recognised but not yet exposed; they are skipped with a log message.
 
-### 🚀 Installation des neuen Pakets:
+What HomeKit shows follows the FRITZ!Box closely:
+
+- **Unreachable devices** (for example a thermostat while you change its batteries) show *No Response* instead of stale values, and recover by themselves. They are not removed.
+- **Window open, summer mode and boost** are reflected in the thermostat's current heating state. Errors the FRITZ!Box reports for a thermostat (not mounted, adaptation failed) set *Status Fault*.
+- **Turning a thermostat back on** restores the last target temperature, including one set in the FRITZ!Box UI or on the device.
+- **Button presses** on devices that report them trigger *single press* events, so they can run HomeKit automations.
+
+## Requirements
+
+- Homebridge 1.6 or later (tested with 2.x), Node.js 22, 24 or 26
+- A FRITZ!Box with FRITZ!OS 7 or later. FRITZ!OS 7.24+ uses the PBKDF2 login; older versions fall back to MD5.
+- A FRITZ!Box user for Homebridge (*System → FRITZ!Box Users*) with the **Smart Home** permission
+- For the guest WLAN switch, additionally:
+  - the **FRITZ!Box Settings** permission for that user
+  - *Home Network → Network → Network Settings → Allow access for applications* enabled (TR-064)
+
+## Installation
+
+Search for `homebridge-fritzbox-smarthome` in the Plugins tab of the Homebridge UI, or install it from the command line:
 
 ```bash
-# Global für Homebridge UI
-npm install -g homebridge-fritz-new
-
-# Für lokale Installation
-npm install homebridge-fritz-new
+npm install -g homebridge-fritzbox-smarthome
 ```
 
-### Alternative Installation über Git:
+### Upgrading from homebridge-fritz-new or homebridge-fritz
+
+This plugin continues `homebridge-fritz-new` (and the original `homebridge-fritz`) and registers the same `FRITZ!Box` platform, so only one of them can be installed at a time.
+
+1. Uninstall the old plugin, but keep its `FRITZ!Box` platform block in `config.json`.
+2. Install `homebridge-fritzbox-smarthome` and restart Homebridge.
+
+Homebridge hands the cached accessories over to the new plugin (the log says *"it seems like the plugin name changed"*), so rooms, scenes and automations in the Home app are kept. Options the new version no longer uses (`polling.batteryStatus`, `concurrent`, `strictSSL`) are ignored.
+
+## Configuration
+
+Minimal configuration in the `platforms` section of Homebridge's `config.json`:
+
+```json
+{
+  "platform": "FRITZ!Box",
+  "name": "FRITZ!Box",
+  "username": "homebridge",
+  "password": "your-password"
+}
+```
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `username` | – | FRITZ!Box user. Can be empty on boxes that log in with a password only. |
+| `password` | – | **Required.** |
+| `url` | `http://fritz.box` | Address of the FRITZ!Box, e.g. `http://192.168.178.1` or `https://fritz.box` (self-signed certificates are accepted). |
+| `timeout` | `15000` | Timeout per request in ms. |
+| `interval` | `60` | Guest WLAN polling interval in seconds. |
+| `polling.sensorData` | `10000` | How often the device list is read, in ms. Every value (temperatures, targets, power, battery, reachability) comes from this one request. |
+| `polling.switchStates` | `3000` | How often outlets are asked for their on/off state, in ms, so switching at the device shows up quickly. |
+| `polling.discovery` | `300000` | How often accessories are added or removed for devices added to or removed from the FRITZ!Box, in ms. |
+| `devices` | `{}` | Per-device options, see below. |
+
+All polling intervals have a minimum of 1000 ms. `polling.batteryStatus` from older versions is accepted and ignored: battery levels now come with the device list.
+
+### Per-device options
+
+Options in `devices` are keyed by the device's AIN (without spaces, as shown in the FRITZ!Box under *Smart Home → device → Edit*) or by its name in the FRITZ!Box:
+
+```json
+"devices": {
+  "099950000101": { "display": false },
+  "Siebträger": { "TemperatureSensor": false, "inUseThreshold": 5 },
+  "Fenster Küche": { "invert": true },
+  "wifi": { "display": true, "name": "Guest WLAN" }
+}
+```
+
+| Option | Applies to | Default | Description |
+| --- | --- | --- | --- |
+| `display` | all | `true` | `false` hides the device in HomeKit. |
+| `TemperatureSensor` | outlets, sensors | `true` | `false` hides the temperature sensor. |
+| `ContactSensor` | contacts | `true` | `false` hides the contact sensor. |
+| `invert` | contacts | `false` | Swap open and closed. |
+| `inUseThreshold` | outlets with power meter | `0` | Power in W above which the outlet reports *In Use*. |
+
+Guest WLAN options go under the key `wifi`:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `display` | `true` | `false` removes the guest WLAN switch. |
+| `name` | `Guest WLAN` | Name of the switch. |
+| `tr64Port` | `49443` | TR-064 port (`49000` for plain HTTP). |
+| `tr64Ssl` | `true` | Use HTTPS for TR-064. |
+| `tr64Fallback` | `false` | Use the FRITZ!Box web interface instead of TR-064. |
+
+## How it works
+
+The plugin reads the FRITZ!Box device list (`getdevicelistinfos`) once per `polling.sensorData` interval. That list carries every value HomeKit needs, so each poll is a single request regardless of how many devices you have. Outlets also get a lightweight `getswitchstate` request every `polling.switchStates`.
+
+All requests go through one queue, one at a time. Commands from HomeKit, such as switching an outlet or setting a temperature, jump the queue. When the FRITZ!Box ends the session (after a reboot, for example), the plugin logs in again and retries the request once. If the box is unreachable, the plugin backs off up to one minute between attempts, and after three failures devices show *No Response* until the box answers again.
+
+Writes are confirmed. If the FRITZ!Box rejects a change, HomeKit is told, and the Home app returns to the previous value instead of showing a setting that was never applied.
+
+## Troubleshooting
+
+**"FRITZ!Box login failed"**: Check username and password, and that the user has the Smart Home permission. After several failed logins the FRITZ!Box blocks further attempts for a while; the plugin waits for that block to expire.
+
+**A device shows "No Response"**: The FRITZ!Box reports the device as unreachable (check *Smart Home* in the FRITZ!Box UI). This is normal while batteries are being changed or when a device is out of DECT range.
+
+**Guest WLAN switch does nothing**: Enable *Allow access for applications* in the FRITZ!Box network settings and give the user the *FRITZ!Box Settings* permission. If TR-064 is not an option, set `"wifi": { "tr64Fallback": true }`.
+
+**Debug logging**: Start Homebridge with `-D` (in the Homebridge UI: *Settings → Homebridge Debug Mode*) to log each request.
+
+## Development
 
 ```bash
-# In Homebridge node_modules Verzeichnis wechseln
-cd /var/lib/homebridge/node_modules
-
-# Repository klonen
-git clone https://github.com/glowf1sh/homebridge-fritz-new.git
-cd homebridge-fritz-new
-
-# Dependencies installieren
 npm install
-
-# Package erstellen
-npm pack
-
-# Installation (wähle eine Methode):
-
-# Standard NPM:
-npm install -g ./homebridge-fritz-new-*.tgz
-
-# Homebridge-Service:
-npm --prefix "/var/lib/homebridge" install ./homebridge-fritz-new-*.tgz
-
-# hb-service:
-hb-service add ./homebridge-fritz-new-*.tgz
+npm test            # lint, unit tests, end-to-end tests
+npm run test:unit   # fast: API client against the FRITZ!Box stub
+npm run test:e2e    # starts real Homebridge instances against the stub
 ```
 
-📚 **[Detaillierte Installationsanleitung](INSTALLATION.md)** mit allen Methoden und Troubleshooting
+The end-to-end tests start Homebridge with this plugin against [a FRITZ!Box stub](test/e2e/fritzbox-stub.js). The stub implements the login (MD5 and PBKDF2), the AHA HTTP interface and TR-064 with Digest authentication, using device data recorded from FRITZ!OS 8.51. The tests read and write characteristics over HAP the same way the Home app does. They cover each device type, the box going offline, expired sessions, hanging or malformed responses, restarts with cached accessories, and how many requests the plugin sends. `E2E_VERBOSE=1` streams the Homebridge log.
 
----
+Pull requests run the full suite on GitHub Actions.
 
-[![npm version](https://img.shields.io/npm/v/homebridge-fritz-new.svg)](https://www.npmjs.com/package/homebridge-fritz-new)
-[![npm downloads](https://img.shields.io/npm/dt/homebridge-fritz-new.svg)](https://www.npmjs.com/package/homebridge-fritz-new)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)](https://nodejs.org)
-[![Homebridge Version](https://img.shields.io/badge/homebridge-%3E%3D1.3.0-brightgreen.svg)](https://homebridge.io)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Security](https://img.shields.io/badge/vulnerabilities-0-brightgreen.svg)](https://github.com/glowf1sh/homebridge-fritz-new/security)
-[![Build Status](https://github.com/glowf1sh/homebridge-fritz-new/actions/workflows/npm-publish.yml/badge.svg)](https://github.com/glowf1sh/homebridge-fritz-new/actions/workflows/npm-publish.yml)
-[![Last Commit](https://img.shields.io/github/last-commit/glowf1sh/homebridge-fritz-new.svg)](https://github.com/glowf1sh/homebridge-fritz-new/commits/master)
-[![GitHub Stars](https://img.shields.io/github/stars/glowf1sh/homebridge-fritz-new.svg?style=social)](https://github.com/glowf1sh/homebridge-fritz-new/stargazers)
-[![Dependencies](https://img.shields.io/badge/dependencies-6-brightgreen.svg)](https://github.com/glowf1sh/homebridge-fritz-new/blob/master/package.json)
-[![Actively Maintained](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/glowf1sh/homebridge-fritz-new/graphs/commit-activity)
+## Credits
 
-> **Dieser Fork ersetzt das veraltete [homebridge-fritz](https://github.com/andig/homebridge-fritz) Paket**, welches seit 2019 nicht mehr gewartet wird und 22 kritische Sicherheitslücken enthält.
+Originally written by Andreas Götz ([@andig](https://github.com/andig)) as [homebridge-fritz](https://github.com/andig/homebridge-fritz), continued by [@glowf1sh](https://github.com/glowf1sh) as [homebridge-fritz-new](https://github.com/glowf1sh/homebridge-fritz-new). This version is a rewrite of the latter with a new FRITZ!Box client, end-to-end tests and the changes listed in the [changelog](CHANGELOG.md).
 
-> **WICHTIGER HINWEIS**: Dies ist ein aktiv gewarteter Fork mit allen Sicherheitsupdates und Bugfixes!
+FRITZ!Box and FRITZ!DECT are trademarks of AVM GmbH. This project is not affiliated with AVM.
 
-## 🔄 MIGRATION VOM ALTEN PAKET
+## License
 
-### Schritt 1: Altes Paket deinstallieren
-```bash
-# Falls das alte homebridge-fritz installiert ist:
-npm uninstall -g homebridge-fritz
-```
-
-### Schritt 2: Neues Paket installieren
-```bash
-npm install -g homebridge-fritz-new
-```
-
-### Schritt 3: Homebridge neustarten
-```bash
-sudo systemctl restart homebridge
-# oder
-homebridge
-```
-
-**Wichtig:** Die Konfiguration bleibt unverändert! Alle Einstellungen funktionieren weiterhin.
-
-## 🎨 Installation mit Homebridge Config UI X
-
-Wenn Sie Homebridge Config UI X verwenden:
-
-1. Öffnen Sie die Homebridge Web-Oberfläche
-2. Gehen Sie zu "Plugins" 
-3. Suchen Sie nach `homebridge-fritz-new`
-4. Klicken Sie auf "Install"
-5. Nach der Installation: Homebridge neustarten
-
-**Hinweis:** Falls das alte `homebridge-fritz` installiert ist, deinstallieren Sie es zuerst!
-
-## 🎯 Produktionsstabilität erreicht!
-
-**Mit Version 1.0.43 haben wir endlich volle Stabilität erreicht:**
-- ✅ Keine UnhandledPromiseRejections mehr
-- ✅ Keine Session-Errors oder ständige Re-Authentifizierungen
-- ✅ Fritz!Box wird nicht mehr überlastet durch zu viele parallele Anfragen
-- ✅ Robuste Fehlerbehandlung in allen Komponenten
-- ✅ Optimierte Performance durch intelligentes Request-Management
-
-## 📚 Versionshistorie
-
-## 🎆 Was ist neu in Version 1.0.76?
-
-### 📄 Dokumentations-Update
-- **NPM-Synchronisation**: Dokumentation mit NPM-Release vereinheitlicht
-- **Cleanup**: Unnötige Release-Notes-Dateien entfernt
-- **Produktionsstatus**: Version 1.0.76 als aktueller Stable Release markiert
-- **Keine Code-Änderungen**: Nur Dokumentation aktualisiert
-
-## 🎆 Was ist neu in Version 1.0.75?
-
-### 📚 FAQ-Bereich für Energiemessung hinzugefügt
-- **Neue FAQ**: "Warum sehe ich die Watt-Anzeige nicht in Apple Home?"
-- **Klarstellung**: Apple Home zeigt nur Standard-HomeKit-Funktionen
-- **Lösung**: Eve App zeigt alle Energiedaten (Watt, kWh, Volt)
-- **Dokumentation**: Vollständige Erklärung für FRITZ!DECT 200 Nutzer
-
-## 🎆 Was ist neu in Version 1.0.74?
-
-### 🔌 FRITZ!DECT 200 Leistungsmessung dokumentiert
-- **Vollständige Energiedaten**: Leistung (W), Verbrauch (kWh), Spannung (V)
-- **Automatische Updates**: Werte werden alle 2 Minuten von der FRITZ!Box aktualisiert
-- **HomeKit Integration**: Als Custom Characteristics in der Home App sichtbar
-- **API Unterstützung**: getswitchpower, getswitchenergy aus der AHA-HTTP-API
-
-## 🎆 Was ist neu in Version 1.0.73? - FINALE STABLE RELEASE
-
-### 🎆 Produktionsreife Version mit allen Fixes
-
-**Zusammenfassung aller Lösungen:**
-- ✅ **Sofortige Reaktion**: Alle Schaltbefehle mit Priority (keine 2-3 Min Wartezeit)
-- ✅ **Performance**: 4x schnellere Reaktionszeit (50ms/25ms statt 200ms/100ms)
-- ✅ **OFF Mode**: Funktioniert korrekt in HomeKit
-- ✅ **Batterieanzeige**: Für alle FRITZ!DECT 301 Thermostate
-- ✅ **Keine Fehler**: Keine UnhandledPromiseRejections oder Session-Errors
-
-**Getestete Geräte:**
-- 🌡️ FRITZ!DECT 301 Heizkörperregler
-- 🔌 FRITZ!DECT 200 Steckdosen mit Leistungsmesser
-- 📡 Gäste-WLAN Steuerung
-
-**Technische Details:**
-- Thermostat-Commands mit `priority: 10`
-- Request-Interval: 50ms, Queue-Delay: 25ms
-- OFF Mode aktualisiert nur Heating States
-- Batterie-Info aus XML statt API
-
-## 🛠️ Was ist neu in Version 1.0.63?
-
-### 🛠️ Kritische Startup-Fixes
-- **Keine falschen Offline-Warnungen**: Beim Start werden Geräte nicht mehr fälschlich als offline erkannt
-- **Offline-Status Logging**: Nur noch bei tatsächlichen Statusänderungen
-- **getCurrentTemperature**: Keine Offline-Prüfung mehr (verhindert Fehler beim Start)
-- **isOffline Flag**: Speichert Offline-Status für bessere Kontrolle
-
-## 🔋 Was ist neu in Version 1.0.62?
-
-### 🔋 Batterie-Warnung Fix
-- **Erste Warnung garantiert**: Kritische Batterie wird beim ersten Check gewarnt
-- **Logging verbessert**: Debug-Log für normale Batterie (≥80%) beim Start
-
-## 🔧 Was ist neu in Version 1.0.61?
-
-### 🔧 Bugfixes und Verbesserungen
-- **StatusFault entfernt**: Nur noch StatusActive (HomeKit-konform)
-- **Keine doppelten Batterie-Warnungen**: Intelligentes Logging nur bei Änderungen
-- **Bessere Initialisierung**: Keine Fehler mehr beim Start
-- **Offline-Status**: Nur StatusActive wird auf false gesetzt
-
-## 🔴 Was ist neu in Version 1.0.60?
-
-### 🔴 Offline-Geräte besser kenntlich
-- **StatusFault bei Offline**: Zeigt Fehler-Symbol in HomeKit bei offline Geräten
-- **StatusActive Characteristic**: Zeigt aktiv/inaktiv Status in HomeKit
-- **Kritische Batterie-Warnung**: Bei ≤5% wird StatusFault gesetzt
-- **Temperatur-Fehler bei Offline**: Wirft Fehler wenn offline Gerät abgefragt wird
-- **Erweiterte Logs**: Warnt bei offline Geräten und kritischer Batterie
-
-## 🐛 Was ist neu in Version 1.0.59?
-
-### 🐛 BatteryService vollständig gefixt
-- **Alle Thermostate zeigen Batterie**: Kompletter Fix für HomeKit Batterieanzeige
-- **Initial Values gesetzt**: updateValue() für BatteryLevel und StatusLowBattery
-- **Startup Query**: Batterie wird direkt beim Start abgefragt
-
-## 🐛 Was ist neu in Version 1.0.58?
-
-### 🐛 BatteryService Fix für Thermostate
-- **Fehlende Batterieanzeige behoben**: Gecachte Thermostate zeigen jetzt Batterie an
-- **Automatische Reparatur**: Fehlende BatteryServices werden ergänzt
-- **updateAccessoryServices**: Prüft jetzt auch Thermostate
-- **Hinweis**: Version 1.0.57 übersprungen wegen NPM Konflikt
-
-## 🐛 Was ist neu in Version 1.0.56?
-
-### 🐛 Thermostat Command-Delay Fix
-- **Debouncing entfernt**: Befehle werden sofort ohne Verzögerung ausgeführt
-- **HomeKit UI**: Temperatur-Slider springt nicht mehr zurück
-- **Command Queue**: Funktioniert jetzt korrekt mit sofortiger Ausführung
-
-## 🔥 Was ist neu in Version 1.0.55?
-
-### 🔥 Critical Thermostat Fixes
-- **OFF-Befehl korrigiert**: Verwendet jetzt korrekt "253" statt "off" für FRITZ!DECT Thermostate
-- **Temperatur-Limits**: Strikte Einhaltung von 8-28°C Bereich
-- **Command Queue**: Rate-Limiting mit 100ms Verzögerung zwischen Befehlen
-- **Batterie-Status**: Implementiert via getdeviceinfos XML-API
-- **Session Auto-Relogin**: Automatische Neuanmeldung bei 403-Fehlern
-
-## ⚡ Was ist neu in Version 1.0.54?
-
-### ⚡ HomeKit Performance Fix
-- **Massiver Performance-Boost**: HomeKit reagiert jetzt sofort auf Befehle
-- **Keine UI-Freezes mehr**: Callbacks werden sofort aufgerufen
-- **Verbesserte User Experience**: Schalter und Thermostate reagieren ohne Verzögerung
-
-## 🔥 Was ist neu in Version 1.0.53?
-
-### 🔥 Thermostat OFF/ON Fix
-- **OFF/ON Modi**: String-Parameter "off"/"on" werden korrekt behandelt
-- **Erweiterte Logs**: Zeigen alle Parameter und Fehlerdetails
-- **HTTP 500 Fehler**: Bessere Fehlerbehandlung bei ungültigen Befehlen
-
-## 🔋 Was ist neu in Version 1.0.64?
-
-### 🔋 Thermostat Batterie-Fix
-- **Batterie-Anzeige repariert**: Alle Thermostate zeigen jetzt Batterie in HomeKit
-- **XML-basierte Abfrage**: Batterie-Daten kommen direkt aus XML statt fehlerhafter API-Calls
-- **Offline-Geräte**: Zeigen weiterhin gecachte Batterie-Werte an
-
-## 🎯 Was ist neu in Version 1.0.52?
-
-### 🎯 Kritischer Thermostat-Fix
-- **Temperatur-Konvertierung repariert**: OFF/ON Modi funktionieren wieder
-- **String/Number Handling**: Robuste Behandlung verschiedener Formate
-- **NaN-Fehler behoben**: Keine "NaN" Werte mehr bei Temperaturänderungen
-
-## 🔧 Was ist neu in Version 1.0.51?
-
-### 🔧 Thermostat-Bugfix
-- **NaN-Fehler behoben**: Temperaturwerte werden korrekt umgewandelt
-- **Dezimalwerte unterstützt**: Komma und Punkt als Dezimaltrennzeichen
-- **Robuste Konvertierung**: String zu Number mit Fehlerbehandlung
-
-## 🔍 Was ist neu in Version 1.0.50?
-
-### 🔍 Debug-Verbesserungen für Thermostate
-- **Erweiterte Debug-Logs**: Zeigt exakte API-Parameter
-- **Fehlerdetails**: Bei HTTP 500 Fehlern werden mehr Details geloggt
-- **API-Debugging**: Zeigt AIN, Temperatur und umgerechnete Parameter
-
-## 🌡️ Was ist neu in Version 1.0.49?
-
-### 🌡️ Thermostat-Verbesserungen
-- **Temperatur-Logging**: Zeigt eingestellte Temperatur im Log
-- **Erfolgsmeldungen**: Bestätigung wenn Temperatur gesetzt wurde
-- **Bessere Fehlerbehandlung**: Detaillierte Fehlermeldungen
-
-## 🐛 Was ist neu in Version 1.0.48?
-
-### 🐛 Bugfix für Polling-Konfiguration
-- **config.interval Fix**: Verwendet korrekt konfigurierten Wert
-- **Default-Werte**: Sinnvolle Defaults wenn keine Konfiguration
-- **Polling-Intervalle**: Respektiert Benutzer-Einstellungen
-
-## 🚀 Was ist neu in Version 1.0.47?
-
-### 🚀 Performance & Stabilitäts-Update
-- **Optimierte Polling-Intervalle**: Angepasst für bessere Performance
-- **Reduzierte API-Last**: Weniger häufige Abfragen
-- **Batterie-Polling**: Nur noch alle 15 Minuten
-
-## 🔒 Was ist neu in Version 1.0.46?
-
-### 🔒 Sicherheitsupdate
-- **Alle Sicherheitslücken behoben**: 0 bekannte Vulnerabilities
-- **Dependencies aktualisiert**: Alle Pakete auf neueste Versionen
-- **Audit Clean**: npm audit zeigt keine Probleme
-
-[Weitere Versionen siehe CHANGELOG.md]
-
-## 📖 Konfiguration
-
-Die Konfiguration erfolgt über die `config.json` in Homebridge:
-
-```json
-{
-    "platform": "Fritz!Platform",
-    "name": "Fritz!Platform", 
-    "username": "IhrFritzBoxBenutzername",
-    "password": "IhrFritzBoxPasswort",
-    "url": "http://fritz.box",
-    "strictSSL": false,
-    "interval": 30,
-    "concurrent": 1,
-    "polling": {
-        "init": 30000,
-        "discovery": 60000,
-        "switchStates": 3000,
-        "sensorData": 10000,
-        "batteryStatus": 900000
-    }
-}
-```
-
-### Konfigurations-Optionen
-
-| Option | Typ | Standard | Beschreibung |
-|--------|-----|----------|--------------|
-| `username` | string | *Pflicht* | Fritz!Box Benutzername |
-| `password` | string | *Pflicht* | Fritz!Box Passwort |
-| `url` | string | `http://fritz.box` | Fritz!Box URL |
-| `strictSSL` | boolean | `false` | SSL-Zertifikat prüfen |
-| `interval` | number | `30` | Globales Update-Intervall (Sekunden) |
-| `concurrent` | number | `1` | Gleichzeitige API-Anfragen |
-| `polling` | object | siehe unten | Individuelle Polling-Intervalle |
-
-### Polling-Intervalle (in Millisekunden)
-
-| Option | Standard | Minimum | Beschreibung |
-|--------|----------|---------|--------------|
-| `init` | 30000 | 1000 | Initiale Wartezeit beim Start |
-| `discovery` | 60000 | 1000 | Geräte-Discovery |
-| `switchStates` | 3000 | 1000 | Schalter-Status |
-| `sensorData` | 10000 | 1000 | Sensor-Daten |
-| `batteryStatus` | 900000 | 1000 | Batterie-Status |
-
-## 🔌 Unterstützte Geräte
-
-### ✅ Vollständig unterstützt
-
-- **FRITZ!DECT 200/210**: Schaltbare Steckdose mit Energiemessung
-- **FRITZ!DECT 300/301/302**: Heizkörperthermostate
-- **FRITZ!DECT 500**: LED-Lampe (Farbe, Helligkeit, Temperatur)
-- **FRITZ!DECT 100**: Temperatursensor
-- **FRITZ!DECT 140**: Tür-/Fensterkontakt
-- **FRITZ!DECT 400**: Universaltaster
-- **FRITZ!DECT 440**: 4-Taster mit Display und Temperatursensor
-- **FRITZ!Powerline 546E**: Schaltbare Steckdose
-- **Comet DECT**: Heizkörperthermostat
-- **Magenta SmartHome**: Kompatible Geräte
-- **Rademacher RolloTron**: Rollladensteuerung
-- **ELRO Connects**: Kompatible Geräte
-
-### 🚧 Experimentell
-
-- **FRITZ!DECT 350**: Tür-/Fensterkontakt (neu)
-- **FRITZ!DECT 600**: LED-Lampe (neu)
-
-### 🔧 Spezial-Features
-
-- **Gäste-WLAN**: Ein-/Ausschalten des Gäste-WLANs
-- **WAN-IP**: Anzeige der externen IP-Adresse
-- **Anrufbeantworter**: Status-Anzeige
-
-## 🛠️ Erweiterte Konfiguration
-
-### Mehrere Fritz!Boxen
-
-Sie können mehrere Fritz!Box Geräte einbinden:
-
-```json
-{
-    "platforms": [
-        {
-            "platform": "Fritz!Platform",
-            "name": "Haupthaus",
-            "username": "admin1",
-            "password": "password1",
-            "url": "http://192.168.1.1"
-        },
-        {
-            "platform": "Fritz!Platform", 
-            "name": "Gästehaus",
-            "username": "admin2",
-            "password": "password2",
-            "url": "http://192.168.2.1"
-        }
-    ]
-}
-```
-
-### Filter für Geräte
-
-Sie können Geräte nach Namen filtern:
-
-```json
-{
-    "platform": "Fritz!Platform",
-    "username": "admin",
-    "password": "password",
-    "filter": {
-        "include": ["Wohnzimmer", "Küche"],
-        "exclude": ["Test", "Debug"]
-    }
-}
-```
-
-## 🔍 Fehlerbehebung
-
-### Häufige Probleme
-
-**1. "Wrong user credentials" Fehler**
-- Prüfen Sie Benutzername und Passwort
-- Stellen Sie sicher, dass der Benutzer Smart-Home-Rechte hat
-- Prüfen Sie ob die Fritz!Box erreichbar ist
-
-**2. Geräte werden nicht gefunden**
-- Smart Home muss in der Fritz!Box aktiviert sein
-- Geräte müssen in der Fritz!Box angemeldet sein
-- Führen Sie einen Neustart von Homebridge durch
-
-**3. Thermostat zeigt falsche Temperatur**
-- Prüfen Sie die Kalibrierung in der Fritz!Box
-- Stellen Sie sicher, dass das Gerät online ist
-
-### Debug-Modus
-
-Für erweiterte Fehlersuche:
-
-```json
-{
-    "platform": "Fritz!Platform",
-    "username": "admin",
-    "password": "password",
-    "debug": true
-}
-```
-
-## 🤝 Beitragen
-
-Beiträge sind willkommen! Bitte beachten Sie:
-
-1. Fork das Repository
-2. Feature Branch erstellen (`git checkout -b feature/AmazingFeature`)
-3. Änderungen committen (`git commit -m 'Add some AmazingFeature'`)
-4. Branch pushen (`git push origin feature/AmazingFeature`)
-5. Pull Request öffnen
-
-### Code-Standards
-- ESLint-Regeln befolgen
-- Tests für neue Features schreiben
-- Dokumentation aktualisieren
-- Semantic Versioning beachten
-
-### Tests ausführen
-```bash
-npm test
-npm run lint
-npm run coverage
-```
-
-## ❓ FAQ - Häufig gestellte Fragen
-
-### Warum sehe ich die Watt-Anzeige nicht in Apple Home?
-
-Apple's Home App zeigt bewusst nur Standard-HomeKit-Funktionen. Für FRITZ!DECT 200 Steckdosen bedeutet das:
-
-**In Apple Home sichtbar:**
-- ✅ Ein/Aus-Schalter
-- ✅ Status (an/aus)
-
-**Nur in Eve App (oder ähnlichen) sichtbar:**
-- ⚡ Aktuelle Leistung in Watt
-- 📈 Energieverbrauch in kWh
-- 🔋 Spannung in Volt
-- 📊 Verlaufsgraphen
-
-**Empfehlung**: Installieren Sie die kostenlose [Eve App](https://apps.apple.com/app/eve-for-homekit/id917695792) für vollständige Energiedaten. Die Eve App zeigt ALLE Daten, auch Custom Characteristics wie Leistungsmessung.
-
-### Warum dauerte die Temperaturänderung früher so lange?
-
-Bis Version 1.0.69 mussten Thermostat-Befehle in einer Queue warten. Seit v1.0.70 haben alle Schaltbefehle Priority und werden sofort ausgeführt.
-
-## 📄 Lizenz
-
-Dieses Projekt ist unter der MIT-Lizenz lizenziert - siehe [LICENSE](LICENSE) Datei für Details.
-
-## 🙏 Credits
-
-### Original-Autor
-- Andreas Goetz ([@andig](https://github.com/andig)) - Ursprünglicher Entwickler von homebridge-fritz
-
-### Fork-Maintainer
-- glowf1sh ([@glowf1sh](https://github.com/glowf1sh)) - Aktueller Maintainer von homebridge-fritz-new
-
-### Contributors
-- Alle [Contributors](https://github.com/glowf1sh/homebridge-fritz-new/graphs/contributors) die zu diesem Fork beigetragen haben
-
-### Besonderer Dank
-- Homebridge Community für das großartige Framework
-- AVM für die FRITZ!Box APIs
-- Alle Nutzer die Bugs melden und Features vorschlagen
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/glowf1sh/homebridge-fritz-new/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/glowf1sh/homebridge-fritz-new/discussions)
-- **NPM**: [npmjs.com/package/homebridge-fritz-new](https://www.npmjs.com/package/homebridge-fritz-new)
-
-## 🔗 Links
-
-- [Homebridge](https://homebridge.io)
-- [FRITZ!Box](https://avm.de/produkte/fritzbox/)
-- [Original homebridge-fritz](https://github.com/andig/homebridge-fritz) (veraltet)
-- [NPM Package](https://www.npmjs.com/package/homebridge-fritz-new)
-
----
-
-**Hinweis**: Dies ist ein Community-Fork und steht in keiner Verbindung zu AVM GmbH.
+[MIT](LICENSE)

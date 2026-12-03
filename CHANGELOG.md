@@ -5,6 +5,39 @@ Alle bemerkenswerten Änderungen an diesem Projekt werden in dieser Datei dokume
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt befolgt [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - Unreleased
+
+The plugin is now published as **`homebridge-fritzbox-smarthome`**. It continues `homebridge-fritz-new` 1.0.76 and keeps its platform name, configuration and accessory IDs; see *Upgrading* in the README.
+
+### Breaking
+- New npm package name `homebridge-fritzbox-smarthome`. Uninstall `homebridge-fritz-new` before installing it.
+- Requires Node.js 22.12 or later.
+
+### Changed
+- One device-list request per polling interval now feeds every accessory, replacing separate `gettemperature`, `gethkrtsoll`, `getdeviceinfos`, `getswitchpower` and `getswitchenergy` requests per device. With four thermostats, two sensors and one outlet that drops from 47 to 27 requests per minute, and every value is at most `polling.sensorData` old.
+- Buttons (FRITZ!DECT 440/400) are now stateless programmable switches on the device's accessory (single press, usable in automations). The previous per-button Switch accessories are removed.
+- Smart Control 440 and contact sensors expose a Battery service.
+- Writes from HomeKit (temperature, heating mode, outlet, guest WLAN) wait for the FRITZ!Box and report failures to HomeKit instead of pretending success.
+- Login uses PBKDF2 on FRITZ!OS 7.24 and later (MD5 remains the fallback) and respects the box's login block time.
+- Per-device options in `devices` can be keyed by device name as well as by AIN.
+- `polling.batteryStatus` is no longer needed and is ignored.
+- Added `config.schema.json` for the Homebridge UI settings form.
+- Node.js 26 is supported.
+
+### Fixed
+- Polling stopped for good after the FRITZ!Box sent an empty answer or a request timed out: the re-login retry was queued behind the request waiting for it.
+- HAN-FUN devices (contacts, bulbs, blinds) were published as thermostats because of a misread function bit.
+- An empty answer from the FRITZ!Box was treated as an expired session and triggered a new login.
+- The guest WLAN switch failed when the FRITZ!Box URL contained a port.
+- Wrong TR-064 credentials caused an endless request loop.
+- A FRITZ!Box URL with a trailing slash crashed the plugin on startup.
+- Switching a thermostat from off back to heat used 20 °C instead of the last target temperature.
+- A failed temperature change was not reverted in the Home app.
+- The accessory cache was rewritten on every discovery run.
+- Temperature sensors and contact sensors now show "No Response" while the device is unreachable, like thermostats and outlets. After three failed polls, all devices show it until the FRITZ!Box is reachable again.
+- Cached temperature and alarm sensors from older versions were never polled after a restart.
+- Thermostat state was stale and accessories could be removed after a failed discovery.
+
 ## [1.0.76] - 2025-08-15
 
 ### 📄 Dokumentation

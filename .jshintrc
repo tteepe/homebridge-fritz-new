@@ -1,5 +1,8 @@
 {
-  "esversion": 8,
-  "node": true,
-  "laxcomma": true
+    "esversion": 11,
+    "node": true,
+    "laxbreak": true,
+    "strict": "global",
+    "undef": true,
+    "unused": "vars"
 }
