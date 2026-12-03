@@ -5,13 +5,16 @@ Alle bemerkenswerten Änderungen an diesem Projekt werden in dieser Datei dokume
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt befolgt [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - Unreleased
+## [2.1.0] - Unreleased
 
-The plugin is now published as **`homebridge-fritzbox-smarthome`**. It continues `homebridge-fritz-new` 1.0.76 and keeps its platform name, configuration and accessory IDs; see *Upgrading* in the README.
+The plugin is now published as **`homebridge-fritzbox-smarthome`**; 2.1.0 is its first release (2.0.0 was not published). It continues `homebridge-fritz-new` 1.0.76 and keeps its platform name, configuration and accessory IDs; see *Upgrading* in the README.
 
 ### Breaking
 - New npm package name `homebridge-fritzbox-smarthome`. Uninstall `homebridge-fritz-new` before installing it.
-- Requires Node.js 22.12 or later.
+- Requires Homebridge 2 and Node.js 24 or 26. Homebridge 1.x and Node.js 22 are no longer supported.
+
+### Added
+- Buttons via FRITZ!Box templates of the kind *URL aufrufen* (FRITZ!OS 8). Each template that calls the plugin becomes a HomeKit programmable switch, so widgets on a FRITZ!Smart Control 440 can run Home app automations. Presses arrive without polling; buttons are discovered from the template list, accept requests only from the FRITZ!Box with a token, and support single, double and long presses through separate templates. Off by default (`buttons.enabled`). A button can be hidden like a device with `display: false`, keyed by template name or `press/<name>`.
 
 ### Changed
 - One device-list request per polling interval now feeds every accessory, replacing separate `gettemperature`, `gethkrtsoll`, `getdeviceinfos`, `getswitchpower` and `getswitchenergy` requests per device. With four thermostats, two sensors and one outlet that drops from 47 to 27 requests per minute, and every value is at most `polling.sensorData` old.
@@ -22,7 +25,6 @@ The plugin is now published as **`homebridge-fritzbox-smarthome`**. It continues
 - Per-device options in `devices` can be keyed by device name as well as by AIN.
 - `polling.batteryStatus` is no longer needed and is ignored.
 - Added `config.schema.json` for the Homebridge UI settings form.
-- Node.js 26 is supported.
 
 ### Fixed
 - Polling stopped for good after the FRITZ!Box sent an empty answer or a request timed out: the re-login retry was queued behind the request waiting for it.

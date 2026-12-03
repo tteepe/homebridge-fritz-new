@@ -1,7 +1,7 @@
 {
   "name": "homebridge-fritzbox-smarthome",
   "displayName": "FRITZ!Box Smart Home",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": "Torben Teepe",
   "contributors": [
     "Andreas Götz (original author of homebridge-fritz)",
@@ -46,8 +46,8 @@
     "lint": "jshint index.js lib"
   },
   "engines": {
-    "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
-    "homebridge": "^1.6.0 || ^2.0.0"
+    "node": "^24.0.0 || ^26.0.0",
+    "homebridge": "^2.0.0"
   },
   "dependencies": {
     "axios": "^1.11.0",

@@ -17,6 +17,7 @@ It talks to the FRITZ!Box directly over its local AHA HTTP and TR-064 interfaces
 | FRITZ!Smart Control 440, FRITZ!DECT 440 / 400 | Temperature and humidity sensor (where available), Battery, one programmable switch per button |
 | FRITZ!DECT 350, HAN-FUN door/window contacts | Contact sensor, Battery |
 | FRITZ!Box guest WLAN | Switch |
+| FRITZ!Box templates of the kind *URL aufrufen* (FRITZ!OS 8) | Programmable switch (single, double, long press), see [Buttons](#buttons-via-fritzbox-templates) |
 
 Lights (FRITZ!DECT 500) and blinds are recognised but not yet exposed; they are skipped with a log message.
 
@@ -25,11 +26,11 @@ What HomeKit shows follows the FRITZ!Box closely:
 - **Unreachable devices** (for example a thermostat while you change its batteries) show *No Response* instead of stale values, and recover by themselves. They are not removed.
 - **Window open, summer mode and boost** are reflected in the thermostat's current heating state. Errors the FRITZ!Box reports for a thermostat (not mounted, adaptation failed) set *Status Fault*.
 - **Turning a thermostat back on** restores the last target temperature, including one set in the FRITZ!Box UI or on the device.
-- **Button presses** on devices that report them trigger *single press* events, so they can run HomeKit automations.
+- **Button presses** on devices that report them trigger *single press* events, so they can run HomeKit automations. The FRITZ!Smart Control 440 does not report presses; its widgets can drive HomeKit through [templates](#buttons-via-fritzbox-templates) instead.
 
 ## Requirements
 
-- Homebridge 1.6 or later (tested with 2.x), Node.js 22, 24 or 26
+- Homebridge 2, Node.js 24 or 26
 - A FRITZ!Box with FRITZ!OS 7 or later. FRITZ!OS 7.24+ uses the PBKDF2 login; older versions fall back to MD5.
 - A FRITZ!Box user for Homebridge (*System → FRITZ!Box Users*) with the **Smart Home** permission
 - For the guest WLAN switch, additionally:
@@ -97,7 +98,7 @@ Options in `devices` are keyed by the device's AIN (without spaces, as shown in 
 
 | Option | Applies to | Default | Description |
 | --- | --- | --- | --- |
-| `display` | all | `true` | `false` hides the device in HomeKit. |
+| `display` | all, buttons | `true` | `false` hides the device in HomeKit. Buttons are keyed by template name or by `press/<name>`. |
 | `TemperatureSensor` | outlets, sensors | `true` | `false` hides the temperature sensor. |
 | `ContactSensor` | contacts | `true` | `false` hides the contact sensor. |
 | `invert` | contacts | `false` | Swap open and closed. |
@@ -113,6 +114,40 @@ Guest WLAN options go under the key `wifi`:
 | `tr64Ssl` | `true` | Use HTTPS for TR-064. |
 | `tr64Fallback` | `false` | Use the FRITZ!Box web interface instead of TR-064. |
 
+### Buttons via FRITZ!Box templates
+
+Widgets on a FRITZ!Smart Control 440 can apply FRITZ!Box templates, and FRITZ!OS 8 has templates that call a URL (*URL aufrufen*). The plugin can listen for those calls and turn each one into a HomeKit button press, so a widget can run any Home app automation. Presses arrive straight away; nothing is polled.
+
+```json
+"buttons": { "enabled": true }
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `buttons.enabled` | `false` | Listen for button requests from the FRITZ!Box. |
+| `buttons.port` | `8582` | Port to listen on. |
+| `buttons.token` | generated | Secret the FRITZ!Box must send. If empty, the plugin generates one and keeps it in Homebridge's storage folder (`fritzbox-smarthome.json`). |
+
+Setting up a button:
+
+1. Enable buttons and restart Homebridge. The log shows what to enter in the FRITZ!Box:
+
+   ```text
+   Buttons: listening on port 8582. To add a button, create a FRITZ!Box template "URL aufrufen" with the URL
+   http://192.168.178.10:8582/press/<name> and the header "Authorization: Bearer 3f9c…"
+   ```
+
+2. In the FRITZ!Box, create a template under *Smart Home → Automatisierung → Vorlagen* with the function *URL aufrufen*. Use the URL from the log with a name of your choice in place of `<name>`, method `GET`, and the header under *Weitere Einstellungen*. The template's name becomes the button's name in HomeKit.
+3. Put a widget for the template on the FRITZ!Smart Control 440.
+
+The plugin reads the template list at every discovery (`polling.discovery`), adds a button for each template that calls it, and removes buttons whose template is gone. A template for the same URL with `?type=double` or `?type=long` adds a double or long press to the same HomeKit button, so one button can trigger up to three automations from three widgets. The FRITZ!Box does not report how a widget was pressed; the press type comes only from the URL.
+
+Requests are accepted only from the FRITZ!Box's address (as resolved from `url`) and only with the right token, sent as `Authorization: Bearer <token>`, `X-Fritz-Token: <token>`, or `?token=<token>` in the URL. Templates that call the plugin with a missing or wrong token, or two templates for the same URL and press type, are reported in the log.
+
+To remove a button, delete its template in the FRITZ!Box, or hide it in Homebridge with `"devices": { "Licht Wohnzimmer": { "display": false } }` (or `"press/licht-wohnzimmer"`, which survives renaming the template). Either way the button and its Home app automations are removed at the next discovery; presses of a hidden button are ignored.
+
+The FRITZ!Box calls the address you enter, so Homebridge needs a fixed IP address (a DHCP reservation in the FRITZ!Box is enough).
+
 ## How it works
 
 The plugin reads the FRITZ!Box device list (`getdevicelistinfos`) once per `polling.sensorData` interval. That list carries every value HomeKit needs, so each poll is a single request regardless of how many devices you have. Outlets also get a lightweight `getswitchstate` request every `polling.switchStates`.
@@ -126,6 +161,10 @@ Writes are confirmed. If the FRITZ!Box rejects a change, HomeKit is told, and th
 **"FRITZ!Box login failed"**: Check username and password, and that the user has the Smart Home permission. After several failed logins the FRITZ!Box blocks further attempts for a while; the plugin waits for that block to expire.
 
 **A device shows "No Response"**: The FRITZ!Box reports the device as unreachable (check *Smart Home* in the FRITZ!Box UI). This is normal while batteries are being changed or when a device is out of DECT range.
+
+**A template button does not appear**: Buttons need FRITZ!OS 8. New templates are picked up at the next discovery (`polling.discovery`, 5 minutes by default) or after a restart. Check the log for warnings about the template's token or URL. The URL's port must match `buttons.port` and its path must start with `/press/`.
+
+**A button appears but presses do nothing**: The log names rejected requests and the reason. If nothing is logged, the FRITZ!Box cannot reach Homebridge: check the IP address in the URL and that no firewall on the Homebridge host blocks the port.
 
 **Guest WLAN switch does nothing**: Enable *Allow access for applications* in the FRITZ!Box network settings and give the user the *FRITZ!Box Settings* permission. If TR-064 is not an option, set `"wifi": { "tr64Fallback": true }`.
 
