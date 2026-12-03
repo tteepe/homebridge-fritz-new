@@ -194,6 +194,8 @@ The end-to-end tests start Homebridge with this plugin against [a FRITZ!Box stub
 
 Pull requests run the full suite on GitHub Actions.
 
+To release, bump `version` in `package.json`, add the changes to `CHANGELOG.md`, and publish a GitHub release tagged `v<version>`. The *Publish to npm* workflow runs the tests and publishes the package with npm trusted publishing and a provenance attestation; no npm token is stored in the repository.
+
 ## Credits
 
 Originally written by Andreas Götz ([@andig](https://github.com/andig)) as [homebridge-fritz](https://github.com/andig/homebridge-fritz), continued by [@glowf1sh](https://github.com/glowf1sh) as [homebridge-fritz-new](https://github.com/glowf1sh/homebridge-fritz-new). This version is a rewrite of the latter with a new FRITZ!Box client, end-to-end tests and the changes listed in the [changelog](CHANGELOG.md).
